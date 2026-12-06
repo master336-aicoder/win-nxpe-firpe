@@ -1,0 +1,29 @@
+# ============================================================
+# 外置工具快捷方式配置（放在 \FirPE\Tools\Tools.toml）
+# FirPE 启动时自动读取本文件，按下面的规则生成桌面与开始菜单快捷方式
+#
+# 字段：
+#   name     快捷方式显示名（必填）
+#   exec     程序路径，支持 %CurDir%（本文件所在目录）等变量（必填）
+#   dest     存放位置，%Desktop% 桌面，%Programs%\子目录 开始菜单（必填）
+#   args     启动参数（可选）
+#   work_dir 起始目录（可选）
+#   icon     图标路径（可选，默认抓程序自身图标）
+# ============================================================
+
+shortcut = [
+  # 单文件工具示例：把工具 exe 直接放到 Tools 目录下
+  # { name = "DiskGenius 分区工具", exec = "%CurDir%\\DiskGenius.exe", dest = "%Desktop%" },
+  # { name = "DiskGenius 分区工具", exec = "%CurDir%\\DiskGenius.exe", dest = "%Programs%\\硬盘工具" },
+
+  # 绿色文件夹示例：工具放在 Tools\\RustDesk\\ 下
+  # { name = "RustDesk 远程协助", exec = "%CurDir%\\RustDesk\\rustdesk.exe", dest = "%Desktop%" },
+
+  # 带参数示例
+  # { name = "引导修复", exec = "%CurDir%\\EasyRC\\EasyRCV3.exe", args = "/Fixallboot", dest = "%Desktop%" },
+
+  # 带图标示例
+  # { name = "示例工具", exec = "%CurDir%\\Tool.exe", dest = "%Desktop%", icon = "%CurDir%\\icon.ico" },
+]
+
+install_parallel = true

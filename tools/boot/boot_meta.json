@@ -1,0 +1,28 @@
+{
+  "bios": {
+    "file": "bios_boot.bin",
+    "sector_count": 8,
+    "bytes": 16384,
+    "media": 0,
+    "load_seg": 0,
+    "platform_id": 0,
+    "md5": "63f68134ef2dcc770ed5839bdc248813"
+  },
+  "uefi": {
+    "file": "uefi_boot.bin",
+    "sector_count": 1440,
+    "bytes": 2949120,
+    "media": 0,
+    "load_seg": 0,
+    "platform_id": 239,
+    "md5": "b0e9f0adf7fff1dda18398816b1a708d",
+    "fat_bpb": {
+      "bps": 512,
+      "spc": 2,
+      "nfats": 2,
+      "total_sectors": 5760,
+      "fatsz": 9,
+      "rootent": 240
+    }
+  }
+}

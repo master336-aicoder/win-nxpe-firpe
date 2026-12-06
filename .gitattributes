@@ -1,0 +1,16 @@
+# 换行统一：文本按 LF 入库，Windows 脚本检出为 CRLF
+* text=auto eol=lf
+
+# Windows 批处理必须 CRLF（cmd.exe 对 LF 敏感）
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 二进制文件不做任何转换
+*.bin binary
+*.iso binary
+*.wim binary
+*.7z binary
+*.png binary
+*.jpg binary
+*.zip binary

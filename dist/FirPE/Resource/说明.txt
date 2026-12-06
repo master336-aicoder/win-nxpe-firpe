@@ -1,0 +1,5 @@
+目录用途：Edgeless 插件包
+
+放入 .7z 格式的 Edgeless 插件包，PE 启动时自动解压到 X:\Program Files\Edgeless 并执行包内的 .cmd / .wcs 安装脚本。
+
+子目录会递归扫描，可以按分类建子文件夹。
