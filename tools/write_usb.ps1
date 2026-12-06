@@ -14,6 +14,52 @@ function Log([string]$m) {
     Add-Content -Path $LogFile -Value $line -Encoding UTF8
 }
 
+# 用 diskpart clean 把磁盘彻底重置为 RAW（Clear-Disk 对部分 U 盘只删分区、保留分区表签名）
+function Reset-DiskByDiskpart {
+    $sp = Join-Path $env:TEMP ("nexpe_dp_{0}.txt" -f (Get-Random))
+    Set-Content -Path $sp -Value @("select disk $DiskNumber", "clean") -Encoding ASCII
+    $out = & diskpart.exe /s $sp 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    try { [IO.File]::Delete($sp) } catch {}
+    Log (($out.Trim() -replace "\s+", " "))
+    if ($code -ne 0) { throw ("diskpart clean 失败，退出码 " + $code) }
+    Start-Sleep -Milliseconds 1000
+    Update-Disk -Number $DiskNumber | Out-Null
+}
+
+# 把磁盘准备成空 MBR：RAW 就初始化，已是空 MBR 就跳过，其余情况用 diskpart 重置
+function Initialize-DiskAsMbr {
+    $cur = Get-Disk -Number $DiskNumber
+    $style = $cur.PartitionStyle
+    if ($style -eq "RAW") {
+        Log "初始化为 MBR 分区表 ..."
+        Initialize-Disk -Number $DiskNumber -PartitionStyle MBR -Confirm:$false
+        Update-Disk -Number $DiskNumber | Out-Null
+        return
+    }
+    if ($style -eq "MBR") {
+        $left = @(Get-Partition -DiskNumber $DiskNumber -ErrorAction SilentlyContinue)
+        if ($left.Count -eq 0) {
+            Log "磁盘已是空 MBR，无需重新初始化"
+            return
+        }
+        Log ("MBR 上还剩 {0} 个分区，用 diskpart clean 重置 ..." -f $left.Count)
+        Reset-DiskByDiskpart
+    } else {
+        Log ("磁盘分区表为 {0}，用 diskpart clean 重置 ..." -f $style)
+        Reset-DiskByDiskpart
+    }
+
+    $cur2 = Get-Disk -Number $DiskNumber
+    if ($cur2.PartitionStyle -eq "RAW") {
+        Log "初始化为 MBR 分区表 ..."
+        Initialize-Disk -Number $DiskNumber -PartitionStyle MBR -Confirm:$false
+        Update-Disk -Number $DiskNumber | Out-Null
+    } elseif ($cur2.PartitionStyle -ne "MBR") {
+        throw ("重置后分区表仍为 {0}，无法继续" -f $cur2.PartitionStyle)
+    }
+}
+
 try {
     Log "开始写盘"
     if (-not (Test-Path -LiteralPath $IsoPath)) { throw "ISO 文件不存在：$IsoPath" }
@@ -37,16 +83,44 @@ try {
 
     try {
         Log "清空磁盘（该盘全部数据将丢失）..."
-        Clear-Disk -Number $DiskNumber -RemoveData -RemoveOEM -Confirm:$false
-
-        Log "初始化为 MBR 分区表 ..."
-        Initialize-Disk -Number $DiskNumber -PartitionStyle MBR -Confirm:$false
+        try {
+            Clear-Disk -Number $DiskNumber -RemoveData -RemoveOEM -Confirm:$false
+        } catch {
+            Log ("Clear-Disk 报错，改用 diskpart：" + $_.Exception.Message)
+            Reset-DiskByDiskpart
+        }
+        Update-Disk -Number $DiskNumber | Out-Null
+        Start-Sleep -Milliseconds 800
+        Initialize-DiskAsMbr
 
         $partGB = [math]::Min($BootPartGB, [math]::Floor($disk.Size/1GB) - 1)
         if ($partGB -lt 4) { $partGB = [math]::Max(4, [math]::Floor($disk.Size/1GB) - 1) }
         Log "创建活动分区 $partGB GB ..."
-        $part = New-Partition -DiskNumber $DiskNumber -Size ($partGB * 1GB) -IsActive -AssignDriveLetter
+        $part = New-Partition -DiskNumber $DiskNumber -Size ($partGB * 1GB) -IsActive
+        if (-not $part.DriveLetter) {
+            try {
+                Add-PartitionAccessPath -DiskNumber $DiskNumber -PartitionNumber $part.PartitionNumber -AssignDriveLetter
+            } catch {
+                Log ("自动分配盘符失败：" + $_.Exception.Message)
+            }
+            Start-Sleep -Milliseconds 800
+            $part = Get-Partition -DiskNumber $DiskNumber -PartitionNumber $part.PartitionNumber
+        }
+        if (-not $part.DriveLetter) {
+            foreach ($cand in @("Z","Y","X","W","V","U","T","S","R","Q")) {
+                if (-not (Test-Path ("{0}:\" -f $cand))) {
+                    try {
+                        Set-Partition -DiskNumber $DiskNumber -PartitionNumber $part.PartitionNumber -NewDriveLetter $cand
+                        $part = Get-Partition -DiskNumber $DiskNumber -PartitionNumber $part.PartitionNumber
+                        Log ("已指定盘符 " + $cand)
+                        break
+                    } catch { }
+                }
+            }
+        }
+        if (-not $part.DriveLetter) { throw "无法为目标分区分配盘符，请先断开其他 U 盘或移除不用的盘符后重试" }
         $dst = ("{0}:" -f $part.DriveLetter)
+        Log ("目标分区：" + $dst)
 
         Log "格式化 FAT32，卷标 FIRPE ..."
         Format-Volume -DriveLetter $part.DriveLetter -FileSystem FAT32 -NewFileSystemLabel "FIRPE" -Confirm:$false | Out-Null

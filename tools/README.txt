@@ -143,6 +143,17 @@ python 目录内已自带 vcruntime140.dll、python312.dll，独立可运行。
   为 2,949,120 字节（1440 扇区），MD5 b0e9f0adf7fff1dda18398816b1a708d。
   不对就重跑 python tools\extract_boot.py <官方ISO> 再编译。
 
+问题：写盘报 The disk has already been initialized
+  Clear-Disk 对部分 U 盘只删分区、保留了原 MBR 签名，紧接着无条件
+  Initialize-Disk -PartitionStyle MBR 就会报这个错。当前版本已改为先读
+  PartitionStyle 再决定：RAW 才初始化，已是空 MBR 就跳过，有残留分区或
+  仍为 GPT 时先 diskpart clean 重置。日志会出现「磁盘已是空 MBR，无需
+  重新初始化」，属正常。
+
+问题：写盘报「无法为目标分区分配盘符」
+  盘符被其它 U 盘、虚拟光驱或网络盘占满。断开不用的设备后重试；引擎
+  已会先自动分配，失败时按 Z→Q 倒序找空盘符，仍失败说明真的没有了。
+
 七、实测记录
 
 本机（Windows 11 26300，无 ADK、无系统 Python 依赖）：
@@ -154,6 +165,10 @@ python 目录内已自带 vcruntime140.dll、python312.dll，独立可运行。
   - 57 个文件、1,219,265,670 字节，带源比对 `整体: 通过`
   - El Torito：BIOS 8 扇区 MD5 63f68134…、UEFI 1440 扇区 MD5 b0e9f0ad…，与官方完全一致
   - VMware 实测：BIOS 与 UEFI 两种固件都能进入 FirPE 桌面
+
+写盘（Disk 3, silicon-power 57.6GB）：
+  - MBR 分区表 + 30GB 活动分区，FAT32，卷标 FIRPE
+  - 61 个文件 / 1,165.6 MB，四项引导文件校验全部 OK，RESULT: OK
 
 八、许可
 

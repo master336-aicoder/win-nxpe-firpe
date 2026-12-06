@@ -284,6 +284,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "tools\write_usb.ps1" -IsoPa
 3. 对同一产物做带源比对校验：源 57 个文件 / 1,219,265,670 字节，ISO 内累计完全相同，`整体: 通过`
 4. BIOS 条目 RBA=410 可引导，UEFI 条目 RBA=603 可引导
 5. 写盘引擎的错误分支已验证（不存在的磁盘号会给出中文错误并写 `RESULT: FAIL`）
+6. 写盘实测（Disk 3 silicon-power 57.6GB）：MBR 分区表 + 30GB 活动 FAT32 分区（卷标 FIRPE），61 个文件 / 1165.6 MB，`bootmgr`、`boot\BCD`、`boot\11PEX64.WIM`、`EFI\BOOT\BOOTX64.EFI` 四项校验全部 OK，`RESULT: OK`
 
 ### 12.5 注意
 
@@ -316,6 +317,8 @@ ARGS   = -E -s -u "...\make_iso.py" --src-iso "..." --extra-dir "..." --out "...
 自检打印的 `ARGS` 就是点「开始编译」时实际传给 Python 的参数串，可以复制到命令行直接复现。
 
 **已知坑：PowerShell 变量名不区分大小写。** 早期版本在计算窗口居中位置时用了 `$py = ...`，把脚本级的 `$script:PY`（python 路径）覆盖成了窗口 Y 坐标，导致点编译报「缺少 python 运行时，期望路径：126」。现已把位置变量改名为 `$posX/$posY`，输出目录变量改名为 `$outPath`，并把编译逻辑抽成 `Get-BuildArgs` 函数，按钮只负责启动子进程。修改脚本后建议跑一遍 `-SelfTest` 确认。
+
+**写盘报 `The disk has already been initialized`。** `Clear-Disk` 面对部分 U 盘只删分区、但保留了原 MBR 分区表签名，紧接着无条件执行 `Initialize-Disk -PartitionStyle MBR` 就会报这个错。现在写盘引擎不再直接初始化，而是先读 `Get-Disk` 的 `PartitionStyle`：RAW 才初始化；已是空 MBR 就跳过；只剩分区或为 GPT 时先 `diskpart clean` 重置再初始化。盘符分配也加了先 `Add-PartitionAccessPath`、再按 Z→Q 逐个试的兜底。日志里会明确打印「磁盘已是空 MBR，无需重新初始化」。
 
 ## 第十三章 引导修复：编译产物无法进入 PE
 
